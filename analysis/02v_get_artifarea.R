@@ -77,8 +77,8 @@ for (i in scales) {
     # table(shp$id %in% names(sum_area))
     m0 <- match(shp$id, names(sum_area))
 
-    shp$ARTIF_AREA_HA_2009_2024 <- round(arti[m0], 2)
-    shp$ARTIF_AREA_PERC_2009_2024 <- round(arti[m0] / shp$AREA_HA * 100, 3)
+    shp$ARTIF_AREA_HA_2009_2024 <- round(arti[m0], 3)
+    shp$ARTIF_AREA_PERC_2009_2024 <- round(arti[m0] / shp$AREA_HA * 100, 5)
   }
 
   var <- c("ARTIF_AREA_HA_2009_2024", "ARTIF_AREA_PERC_2009_2024")

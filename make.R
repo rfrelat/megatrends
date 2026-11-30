@@ -79,8 +79,8 @@ source(here::here("analysis", "02s_get_fragmentation.R"))
 source(here::here("analysis", "02t_get_NP.R"))
 # ESDAC soil erosion and crop cover
 source(here::here("analysis", "02u_get_esdac.R"))
-# Copernicus mowing frequency
-source(here::here("analysis", "02v_get_copernicus.R"))
+# Artificialisation area
+source(here::here("analysis", "02v_get_artifarea.R"))
 # Chelsa climate data
 source(here::here("analysis", "02w_get_chelsa.R"))
 # Flood risk area (Territoires à Risque Important d'Inondation)
@@ -89,8 +89,7 @@ source(here::here("analysis", "02x_get_floods.R"))
 source(here::here("analysis", "02y_get_forest.R"))
 # Soil information
 source(here::here("analysis", "02z_get_soilgrids.R"))
-# Artificialisation area
-source(here::here("analysis", "02zz_get_artifarea.R"))
+
 #
 # 3. Merge everything
 source(here::here("analysis", "03_merge_indicators.R"))

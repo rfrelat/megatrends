@@ -1,4 +1,4 @@
-# Script to get the Soilgrids
+# Script to get the Soilgrids data
 #   https://soilgrids.org/
 #
 # input:

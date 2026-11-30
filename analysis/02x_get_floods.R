@@ -6,6 +6,8 @@
 #   Other possible candidate:
 #   - Satellite-derived flood depth maps for Europe
 #   https://data.jrc.ec.europa.eu/dataset/0bc96690-b89c-4909-9166-c2c322a20130
+#   Europe_RP100_filled_depth.tif
+#   Europe_permanent_water_bodies.tif
 #   - ECFAS Pan-EU Flood Catalogue
 #   https://nhess.copernicus.org/articles/23/3585/2023/
 #   https://zenodo.org/records/7488978
@@ -22,52 +24,53 @@ devtools::load_all()
 library(terra)
 
 ref_folder <- here::here("data", "derived-data", "ref")
-data_folder <- here::here("data", "raw-data", "copernicus")
+data_folder <- here::here("data", "raw-data", "flood")
 ind_folder <- here::here("data", "derived-data", "indicators_csv")
 fig_folder <- here::here("figure")
 
 scales <- c("commune", "mailles_10km", "mailles_5km", "mailles_1km")
 
 # 2. Load fragmentation data ------------------------------------
-filemos <- file.path(data_folder, "CLMS_HRLVLCC_GRAME_FR_2020.tif")
-if (!file.exists(filemos)) {
-  # combine tiles if not done already
-  tiles <- list.files(data_folder, "tif$", full.names = TRUE)
-  rlist <- lapply(tiles, rast)
-  mos <- mosaic(sprc(rlist))
-
-  # # plot(mos)
-  # # france <- vect(file.path(ref_folder, "france_4326.gpkg"))
-  # # plot(france, add = TRUE)
-
-  writeRaster(mos, filemos)
+rp100 <- rast(file.path(data_folder, "Europe_RP100_filled_depth.tif"))
+water <- rast(file.path(data_folder, "Europe_permanent_water_bodies.tif"))
+# 1 if water body, NA else
+if (!file.exist(file.path(data_folder, "Europe_RP100-water.tif"))) {
+  flood <- !is.na(rp100) & !is.na(water)
+  flood <- as.numeric(flood)
+  NAflag(flood) <- 0
+  writeRaster(flood, file.path(data_folder, "Europe_RP100-water.tif"))
+} else {
+  flood <- rast(file.path(data_folder, "Europe_RP100-water.tif"))
 }
-
-# Grassland Mowing Events
-grass <- rast(filemos)
-NAflag(grass) <- 253
 
 # 3. Overlay and calculate statistics -----------------------------
 for (i in scales) {
   print(i)
   if (i == "commune") {
-    shp <- vect(file.path(ref_folder, "commune_3035.gpkg"))
+    shp <- vect(file.path(ref_folder, "commune_4326.gpkg"))
     shp$id <- shp$INSEE_COM
   } else {
-    shp <- vect(file.path(ref_folder, paste0(i, "_3035.gpkg")))
+    shp <- vect(file.path(ref_folder, paste0(i, "_4326.gpkg")))
     shp$id <- shp$cd_sig
   }
 
   labi <- gsub("KM$", "km", toupper(gsub("_", "", i)))
 
-  grassi <- exactextractr::exact_extract(
-    grass,
+  rpi <- exactextractr::exact_extract(
+    rp100,
     sf::st_as_sf(shp),
-    fun = "mean"
+    fun = "count"
   )
 
-  shp$MOWING_EVENTS_2020 <- round(grassi, 2)
-
+  fdi <- exactextractr::exact_extract(
+    flood,
+    sf::st_as_sf(shp),
+    fun = "count"
+  )
+  cor(rpi, fdi)
+  plot(rpi, fdi)
+  max(rpi)
+  terra::expanse(shp)
   png(
     file = file.path(fig_folder, paste0("MOWING_EVENTS_", labi, ".png")),
     width = 1200,

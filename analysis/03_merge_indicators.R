@@ -77,8 +77,12 @@ for (i in scales) {
   )
 
   # merge fraisetlocal.fr and amap
-  ind$LOCALSHOPS_DIST_KM_2026 <-
-    min(ind$AMAP_DIST_KM_2026, ind$FRAISLOCAL_SHOPS_DIST_KM_2026)
+  ind$LOCALSHOPS_DIST_KM_2026 <- apply(
+    cbind(ind$AMAP_DIST_KM_2026, ind$FRAISLOCAL_SHOPS_DIST_KM_2026),
+    1,
+    min,
+    na.rm = TRUE
+  )
 
   #re-order indicators
   # meta$Name[!meta$Name %in% names(ind)]
