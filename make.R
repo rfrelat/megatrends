@@ -83,7 +83,7 @@ source(here::here("analysis", "02u_get_esdac.R"))
 source(here::here("analysis", "02v_get_artifarea.R"))
 # Chelsa climate data
 source(here::here("analysis", "02w_get_chelsa.R"))
-# Flood risk area (Territoires à Risque Important d'Inondation)
+# River flood hazard maps
 source(here::here("analysis", "02x_get_floods.R"))
 # Forest management
 source(here::here("analysis", "02y_get_forest.R"))

@@ -2,22 +2,16 @@
 #   River flood hazard maps for Europe and the Mediterranean Basin region
 #   https://data.jrc.ec.europa.eu/dataset/1d128b6c-a4ee-4858-9e34-6210707f3c81
 #   https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/CEMS-EFAS/flood_hazard/
-
-#   Other possible candidate:
-#   - Satellite-derived flood depth maps for Europe
-#   https://data.jrc.ec.europa.eu/dataset/0bc96690-b89c-4909-9166-c2c322a20130
-#   Europe_RP100_filled_depth.tif
-#   Europe_permanent_water_bodies.tif
-#   - ECFAS Pan-EU Flood Catalogue
-#   https://nhess.copernicus.org/articles/23/3585/2023/
-#   https://zenodo.org/records/7488978
+#   3 arc seconds (~90m) grid
+#
 # input:
-#   copernicus/CLMS_HRLVLCC_GRAME_FR_2020.tif # 10m resolution
+#   flood/Europe_RP100_filled_depth.tif # 90m resolution
+#   flood/Europe_permanent_water_bodies.tif # 90m resolution
 # output:
-#   indicators_csv/MAILLEXkm_COPERNICUS_2020.csv
-#   indicators_csv/COMMUNE_COPERNICUS_2020.csv
-#   figure/MOWING_EVENTS_MAILLEXkm.png
-#   figure/MOWING_EVENTS_COMMUNE.png
+#   indicators_csv/MAILLEXkm_FLOOD.csv
+#   indicators_csv/COMMUNE_FLOOD.csv
+#   figure/FLOOD_XXX_MAILLEXkm.png
+#   figure/FLOOD_XXX_COMMUNE.png
 
 # 1. Load and set parameters -------------------------------------
 devtools::load_all()
@@ -33,15 +27,6 @@ scales <- c("commune", "mailles_10km", "mailles_5km", "mailles_1km")
 # 2. Load fragmentation data ------------------------------------
 rp100 <- rast(file.path(data_folder, "Europe_RP100_filled_depth.tif"))
 water <- rast(file.path(data_folder, "Europe_permanent_water_bodies.tif"))
-# 1 if water body, NA else
-if (!file.exist(file.path(data_folder, "Europe_RP100-water.tif"))) {
-  flood <- !is.na(rp100) & !is.na(water)
-  flood <- as.numeric(flood)
-  NAflag(flood) <- 0
-  writeRaster(flood, file.path(data_folder, "Europe_RP100-water.tif"))
-} else {
-  flood <- rast(file.path(data_folder, "Europe_RP100-water.tif"))
-}
 
 # 3. Overlay and calculate statistics -----------------------------
 for (i in scales) {
@@ -56,37 +41,59 @@ for (i in scales) {
 
   labi <- gsub("KM$", "km", toupper(gsub("_", "", i)))
 
+  # extract the extent (count) and the volume (sum) of water when flooded
   rpi <- exactextractr::exact_extract(
     rp100,
     sf::st_as_sf(shp),
-    fun = "count"
+    fun = c("count", "sum"),
+    coverage_area = TRUE #in m2 or m3
   )
-
-  fdi <- exactextractr::exact_extract(
-    flood,
+  # extract the extent (count) of water in normal conditions
+  wti <- exactextractr::exact_extract(
+    water,
     sf::st_as_sf(shp),
-    fun = "count"
+    fun = "count",
+    coverage_area = TRUE #in m2
   )
-  cor(rpi, fdi)
-  plot(rpi, fdi)
-  max(rpi)
-  terra::expanse(shp)
-  png(
-    file = file.path(fig_folder, paste0("MOWING_EVENTS_", labi, ".png")),
-    width = 1200,
-    height = 1000,
-    res = 200
-  )
-  plot(
-    shp,
-    y = "MOWING_EVENTS_2020",
-    border = NA,
-    main = paste("MOWING_EVENTS_2020 -", i),
-  )
-  dev.off()
 
+  shp$FLOOD_RP100_AREA_HA <- round(rpi$count * 0.0001, 3)
+  shp$FLOOD_RP100_VOLUME_MCM <- round(rpi$sum * 0.000001, 3)
+  shp$FLOOD_WATER_BODIES_AREA_HA <- round(wti * 0.0001, 3)
+  shp$FLOOD_RISK_AREA_HA <- ifelse(
+    wti > rpi$count,
+    0,
+    round((rpi$count - wti) * 0.0001, 3)
+  )
+  shp$FLOOD_RISK_AREA_PCT <-
+    round(shp$FLOOD_RISK_AREA_HA / shp$AREA_HA * 100, 3)
+
+  # plot the indicators
+  var <- c(
+    "FLOOD_RP100_AREA_HA",
+    "FLOOD_RP100_VOLUME_MCM",
+    "FLOOD_WATER_BODIES_AREA_HA",
+    "FLOOD_RISK_AREA_HA",
+    "FLOOD_RISK_AREA_PCT"
+  )
+
+  for (j in var) {
+    fj <- paste0(j, "_", labi, ".png")
+    png(
+      file = file.path(fig_folder, fj),
+      width = 1200,
+      height = 1000,
+      res = 200
+    )
+    plot(
+      shp,
+      y = j,
+      border = NA,
+      main = paste(j, "-", i),
+    )
+    dev.off()
+  }
   # export
-  out_fi <- paste0(gsub("S", "", labi), "_COPERNICUS_2020.csv")
+  out_fi <- paste0(gsub("S", "", labi), "_FLOOD.csv")
 
   write.csv(
     data.frame(shp)[, names(shp) != "id"],
@@ -94,3 +101,16 @@ for (i in scales) {
     row.names = FALSE
   )
 }
+
+# check out the correlation among indicators
+df <- read.csv(file.path(ind_folder, "COMMUNE_FLOOD.csv"))
+df <- df[, grep("FLOOD_", names(df))]
+names(df) <- gsub("FLOOD_", "", names(df))
+png(
+  file = file.path(fig_folder, "FLOOD_Correlation.png"),
+  width = 1200,
+  height = 1000,
+  res = 200
+)
+pairs(df, lower.panel = panel.smooth.max, upper.panel = panel.cor)
+dev.off()
