@@ -64,8 +64,17 @@ for (i in scales) {
     0,
     round((rpi$count - wti) * 0.0001, 3)
   )
+  # simple version of the percentage
+  # shp$FLOOD_RISK_AREA_PCT <-
+  #  round(shp$FLOOD_RISK_AREA_HA / shp$AREA_HA * 100, 3)
+  # better one removing the constant water bodies
+  shp$FLOOD_RISK_AREA_PCT <- ifelse(
+    shp$AREA_HA - (wti * 0.0001) > 0,
+    round(shp$FLOOD_RISK_AREA_HA / (shp$AREA_HA - (wti * 0.0001)) * 100, 4),
+    NA
+  )
   shp$FLOOD_RISK_AREA_PCT <-
-    round(shp$FLOOD_RISK_AREA_HA / shp$AREA_HA * 100, 3)
+    ifelse(shp$FLOOD_RISK_AREA_PCT > 100, 100, shp$FLOOD_RISK_AREA_PCT)
 
   # plot the indicators
   var <- c(
@@ -107,7 +116,7 @@ df <- read.csv(file.path(ind_folder, "COMMUNE_FLOOD.csv"))
 df <- df[, grep("FLOOD_", names(df))]
 names(df) <- gsub("FLOOD_", "", names(df))
 png(
-  file = file.path(fig_folder, "FLOOD_Correlation.png"),
+  file = file.path(fig_folder, "FLOOD_Correlation_COMMUNE.png"),
   width = 1200,
   height = 1000,
   res = 200
