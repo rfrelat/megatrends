@@ -48,11 +48,16 @@ function(input, output, session) {
           bins <- expm1(seq(range_log[1], range_log[2], length.out = 9))
         }
         # simplify bins
-        bins <- unique(c(
-          floor(bins[1]),
-          round(bins[2:(length(bins) - 1)], 1),
-          ceiling(bins[length(bins)])
-        ))
+        if (median(bins) > 1) {
+          bins <- unique(c(
+            floor(bins[1]),
+            round(bins[2:(length(bins) - 1)], 1),
+            ceiling(bins[length(bins)])
+          ))
+        } else {
+          bins <- sort(unique(bins))
+        }
+
         pal <- colorBin(
           "viridis",
           domain = ind,

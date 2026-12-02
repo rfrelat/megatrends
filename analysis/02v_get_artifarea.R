@@ -57,9 +57,35 @@ for (i in scales) {
   # intersect only if not commune
   if (i == "commune") {
     mc <- match(shp$INSEE_COM, artifCom$idcom)
+
     # table(is.na(mc)) only 21 missing values
-    shp$ARTIF_AREA_HA_2009_2024 <- round(artifCom$naf09art24[mc] * 0.0001, 2)
-    shp$ARTIF_AREA_PERC_2009_2024 <- round(artifCom$artcom0924[mc], 3)
+    # handle missing commune
+    miss <- shp[is.na(mc)]
+    int <- intersect(artif1km, miss)
+    int$calc_area <- expanse(int)
+    sum_area <- tapply(int$calc_area, int$id, sum, na.rm = TRUE)
+    arti <- tapply(
+      int$naf09art24 * int$calc_area * 0.0001,
+      int$id,
+      sum,
+      na.rm = TRUE
+    ) /
+      sum_area
+
+    m0 <- match(shp$id, names(sum_area))
+    # assign the values:
+    # from commune dataset if evailable
+    # else, from 1km calculation
+    shp$ARTIF_AREA_HA_2009_2024 <- ifelse(
+      !is.na(mc),
+      round(artifCom$naf09art24[mc] * 0.0001, 3),
+      round(arti[m0], 3)
+    )
+    shp$ARTIF_AREA_PERC_2009_2024 <- ifelse(
+      !is.na(mc),
+      round(artifCom$artcom0924[mc], 2),
+      round(arti[m0] / shp$AREA_HA * 100, 2)
+    )
   } else {
     int <- intersect(artif1km, shp)
 
